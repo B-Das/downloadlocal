@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { readBody } from "../worker/validate";
 import { target, resolveMedia } from "./source";
 type Env = {
+  DEPLOY_COMMIT?: string;
   RESOLVE_LIMIT: {
     limit(options: { key: string }): Promise<{ success: boolean }>;
   };
@@ -12,6 +13,7 @@ const app = new Hono<{ Bindings: Env }>();
 app.post("/api/resolve", async (c) => {
   const r = c.req.raw;
   c.header("Cache-Control", "private, no-store");
+  if (c.env.DEPLOY_COMMIT) c.header("X-Deploy-Commit", c.env.DEPLOY_COMMIT);
   if (
     r.headers.get("origin") !== new URL(r.url).origin ||
     r.headers.get("content-type") !== "application/json"

@@ -40,6 +40,8 @@ Create a Cloudflare Pages project and a Worker in your own account. Before deplo
 
 ### Automatic deployments
 
+GitHub Actions owns production deployments. Keep Cloudflare's separate Workers Builds trigger disabled to prevent it from replacing the production API with the legacy probe. The workflow checks both the Pages `/version.txt` file and the API's `X-Deploy-Commit` header against the pushed commit.
+
 Push to `main` to run [Deploy DownloadLocal](https://github.com/B-Das/downloadlocal/actions/workflows/deploy.yml). GitHub Actions installs locked dependencies, checks TypeScript, runs tests, and builds the cloud app and helper ZIP. After these checks pass it deploys the Worker followed by Pages, then checks the live homepage and API. Deployments are sequential, so if Pages fails after the Worker updates, check both deployments and rerun the workflow. Other branches and pull requests do not deploy.
 
 The workflow uses the repository variable `CLOUDFLARE_ACCOUNT_ID` and Actions secret `CLOUDFLARE_API_TOKEN`. Scope the token to the target account with Cloudflare Pages Edit and Workers Scripts Edit. Never commit the token. Forks must update the repository guard, target names, and smoke-test URLs before enabling deployments.

@@ -40,7 +40,7 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$GITHUB_SHA" > cloud-dist/version.txt
-          ./node_modules/.bin/wrangler deploy -c cloud/wrangler.jsonc --message "GitHub $GITHUB_SHA"
+          ./node_modules/.bin/wrangler deploy -c cloud/wrangler.jsonc --message "GitHub $GITHUB_SHA" --var "DEPLOY_COMMIT:$GITHUB_SHA"
           ./node_modules/.bin/wrangler pages deploy --cwd pages --project-name downloadlocal --branch main --commit-hash "$GITHUB_SHA"
       - name: Check live site and API
         run: |
@@ -52,5 +52,6 @@ jobs:
           test "$live" = "$GITHUB_SHA"
           echo "Verified production commit $GITHUB_SHA"
           curl --fail --silent --show-error --retry 4 --retry-all-errors https://downloadlocal.pages.dev/ -o /dev/null
-          status=$(curl -sS -o /dev/null -w '%{http_code}' https://downloadlocal.pages.dev/api/resolve -H 'Origin: https://downloadlocal.pages.dev' -H 'Content-Type: application/json' --data '{}')
+          status=$(curl -sS -D "$RUNNER_TEMP/api-headers" -o /dev/null -w '%{http_code}' https://downloadlocal.pages.dev/api/resolve -H 'Origin: https://downloadlocal.pages.dev' -H 'Content-Type: application/json' --data '{}')
           test "$status" = 400
+          grep -qi "^x-deploy-commit: $GITHUB_SHA" "$RUNNER_TEMP/api-headers"
