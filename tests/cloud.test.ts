@@ -197,3 +197,44 @@ test("resolves a bare photo ID using Facebook's own album context", async () => 
   expect(items[0]).toMatchObject({ width: 1038, height: 1505 });
   expect(mock).toHaveBeenCalledTimes(2);
 });
+
+test("Instagram restrictions match the requested post and strip tracking parameters", async () => {
+  const rows = [
+    {
+      code: "other",
+      if_not_gated_logged_out: null,
+      gating_ruling: { title: "Other" },
+    },
+    {
+      code: "Example1",
+      if_not_gated_logged_out: null,
+      gating_ruling: { title: "Age-restricted content" },
+    },
+  ];
+  const mock = vi.fn(
+    async () =>
+      new Response(
+        '<script type="application/json">' + JSON.stringify(rows) + "</script>",
+      ),
+  );
+  vi.stubGlobal("fetch", mock);
+  const origin = "https://app.example";
+  const response = await app.request(
+    origin + "/api/resolve",
+    {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://www.instagram.com/reel/Example1/?utm_source=share&bqrl=test==",
+      }),
+    },
+    { RESOLVE_LIMIT: { limit: async () => ({ success: true }) } },
+  );
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({
+    error: true,
+    code: "AGE_RESTRICTED",
+    source: "https://www.instagram.com/reel/Example1/",
+  });
+  expect(mock).toHaveBeenCalledTimes(1);
+});

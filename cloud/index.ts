@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 
 import { readBody } from "../worker/validate";
-import { target, resolveMedia } from "./source";
+import { target, resolveMedia, InstagramRestriction } from "./source";
 type Env = {
   DEPLOY_COMMIT?: string;
   RESOLVE_LIMIT: {
@@ -51,7 +51,10 @@ app.post("/api/resolve", async (c) => {
           download: url,
         })),
       });
-  } catch {}
+  } catch (error) {
+    if (error instanceof InstagramRestriction)
+      return c.json({ error: true, code: error.message, source: url }, 403);
+  }
   return c.json(
     { error: true, photo: url.startsWith("https://www.facebook.com/photo/") },
     422,

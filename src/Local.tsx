@@ -173,10 +173,12 @@ export default function Local() {
   const [input, edit] = useState("");
   const [items, show] = useState<Item[]>([]);
   const [status, say] = useState("");
+  const [instagramLink, setInstagramLink] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
   function clear() {
     pending.current?.abort();
+    setInstagramLink("");
     show([]);
     say("");
     setBusy(false);
@@ -224,6 +226,20 @@ export default function Local() {
       }
       if (controller.signal.aborted) return;
       if (!response.ok) {
+        if (
+          response.status === 403 &&
+          /^https:\/\/www\.instagram\.com\/(?:p|reel)\/[\w-]+\/$/.test(
+            data.source,
+          )
+        ) {
+          setInstagramLink(data.source);
+          say(
+            data.code === "AGE_RESTRICTED"
+              ? "Instagram marks this post as age-restricted. It’s unavailable to this public downloader."
+              : "Instagram limits who can see this post. It’s unavailable to this public downloader.",
+          );
+          return;
+        }
         say(
           data.photo
             ? "Facebook did not return a public photo. Try the public post Share link or the desktop photo helper below."
@@ -313,6 +329,16 @@ export default function Local() {
       </form>
       <p role="status" className="my-5 text-sm">
         {status}
+        {instagramLink && (
+          <a
+            href={instagramLink}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-2 font-semibold underline"
+          >
+            Open in Instagram
+          </a>
+        )}
       </p>
       <section
         className={

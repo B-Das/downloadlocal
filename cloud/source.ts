@@ -109,9 +109,16 @@ function best(list: Row[], ratio?: number): Item | undefined {
   }
   return result;
 }
+export class InstagramRestriction extends Error {}
+
 function instagram(html: string, code: string) {
   for (const post of rows(html, code)) {
-    if (post.code !== code || !post.media_type) continue;
+    if (post.code !== code) continue;
+    if (post.if_not_gated_logged_out === null && post.gating_ruling) {
+      const age = /age[- ]restricted/i.test(post.gating_ruling.title || "");
+      throw new InstagramRestriction(age ? "AGE_RESTRICTED" : "ACCESS_REQUIRED");
+    }
+    if (!post.media_type) continue;
     const items: Item[] = [];
     for (const node of (post.carousel_media || [post]).slice(0, 30)) {
       if (node.media_type === 2 || node.video_versions?.length) {
@@ -288,7 +295,9 @@ export async function resolveMedia(link: string, desktop = true) {
           );
           const items = instagram(pageData.html, code);
           if (items.length) return items;
-        } catch {}
+        } catch (error) {
+          if (error instanceof InstagramRestriction) throw error;
+        }
       }
       return instagram((await page(link)).html, code);
     }
