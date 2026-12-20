@@ -238,3 +238,71 @@ test("Instagram restrictions match the requested post and strip tracking paramet
   });
   expect(mock).toHaveBeenCalledTimes(1);
 });
+
+test("preview streams only resolved video ranges and rejects expired links", async () => {
+  const entries = new Map<string, string>();
+  vi.stubGlobal("caches", {
+    default: {
+      put: async (key: Request, value: Response) =>
+        entries.set(key.url, await value.text()),
+      match: async (key: Request) =>
+        entries.has(key.url) ? new Response(entries.get(key.url)) : undefined,
+    },
+  });
+  const url = "https://media.cdninstagram.com/video.mp4";
+  const mock = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        '<script type="application/json">' +
+          JSON.stringify({
+            code: "sample",
+            media_type: 2,
+            video_versions: [{ url }],
+          }) +
+          "</script>",
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response("ab", {
+        status: 206,
+        headers: {
+          "Content-Type": "video/mp4",
+          "Content-Range": "bytes 0-1/10",
+        },
+      }),
+    )
+    .mockResolvedValueOnce(Response.redirect("https://example.org/"));
+  vi.stubGlobal("fetch", mock);
+  const origin = "https://test";
+  const r = await app.request(
+    origin + "/api/resolve",
+    {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ url: "https://instagram.com/reel/sample/" }),
+    },
+    { RESOLVE_LIMIT: { limit: async () => ({ success: true }) } },
+  );
+  const { items } = await r.json();
+  expect(items[0].preview).toMatch(/^\/api\/preview\//);
+  const path = origin + items[0].preview;
+  const part = await app.request(path, { headers: { range: "bytes=0-1" } });
+  expect(part.status).toBe(206);
+  expect(part.headers.get("content-range")).toBe("bytes 0-1/10");
+  expect(await part.text()).toBe("ab");
+  expect(mock).toHaveBeenLastCalledWith(
+    url,
+    expect.objectContaining({
+      headers: { Range: "bytes=0-1" },
+      redirect: "manual",
+    }),
+  );
+  expect(
+    (await app.request(path, { headers: { range: "bytes=0-1,4-5" } })).status,
+  ).toBe(416);
+  expect((await app.request(path)).status).toBe(502);
+  entries.clear();
+  expect((await app.request(path)).status).toBe(410);
+  expect(mock).toHaveBeenCalledTimes(3);
+});

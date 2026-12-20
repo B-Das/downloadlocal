@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { preview, previewLink } from "./preview";
 
 import { readBody } from "../worker/validate";
 import { target, resolveMedia, InstagramRestriction } from "./source";
@@ -10,6 +11,7 @@ type Env = {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
 };
 const app = new Hono<{ Bindings: Env }>();
+app.get("/api/preview/:id", (c) => preview(c.req.raw, c.req.param("id")));
 app.post("/api/resolve", async (c) => {
   const r = c.req.raw;
   c.header("Cache-Control", "private, no-store");
@@ -44,12 +46,17 @@ app.post("/api/resolve", async (c) => {
     const media = await resolveMedia(url);
     if (media.length)
       return c.json({
-        items: media.map(({ url, ...rest }) => ({
-          ...rest,
-          id: crypto.randomUUID().slice(0, 8),
-          preview: url,
-          download: url,
-        })),
+        items: await Promise.all(
+          media.map(async ({ url, ...rest }) => ({
+            ...rest,
+            id: crypto.randomUUID().slice(0, 8),
+            preview:
+              rest.kind === "video"
+                ? await previewLink(new URL(r.url).origin, url).catch(() => url)
+                : url,
+            download: url,
+          })),
+        ),
       });
   } catch (error) {
     if (error instanceof InstagramRestriction)

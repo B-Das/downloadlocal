@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { imageSize } from "image-size";
-import { canonical, prepare } from "./source.mjs";
+import { canonical, instagramAccessDenied, prepare } from "./source.mjs";
 import { serveFile } from "./range.mjs";
 const entries = new Map();
 const host = "127.0.0.1:8788";
@@ -77,10 +77,10 @@ createServer(async (req, res) => {
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
-  const fail = (status) => {
+  const fail = (status, details = {}) => {
     if (res.headersSent) return res.destroy();
     res.writeHead(status, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: true }));
+    res.end(JSON.stringify({ error: true, ...details }));
   };
   const controller = new AbortController();
   res.on("close", () => controller.abort());
@@ -127,6 +127,10 @@ createServer(async (req, res) => {
         });
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ items: result }));
+      } catch (error) {
+        if (instagramAccessDenied(url, error))
+          return fail(403, { code: "ACCESS_REQUIRED", source: url.href });
+        throw error;
       } finally {
         active--;
       }

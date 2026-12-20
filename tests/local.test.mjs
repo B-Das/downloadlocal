@@ -1,5 +1,18 @@
 import { expect, test } from "vitest";
-import { canonical } from "../local/source.mjs";
+import { canonical, instagramAccessDenied } from "../local/source.mjs";
+test("distinguishes restricted Instagram Reels from extraction failures", () => {
+  const reel = canonical("https://instagram.com/reel/Example1/?igsh=a");
+  const error = {
+    stderr:
+      "ERROR: [Instagram] Example1: This content isn't available to everyone: It can't be seen by certain audiences.",
+  };
+  expect(instagramAccessDenied(reel, error)).toBe(true);
+  expect(instagramAccessDenied(reel, { stderr: "Timeout" })).toBe(false);
+  expect(instagramAccessDenied(reel, new Error())).toBe(false);
+  expect(
+    instagramAccessDenied(canonical("https://facebook.com/reel/123"), error),
+  ).toBe(false);
+});
 test("normalizes public links and removes tracking", () => {
   expect(canonical("https://instagram.com/name/p/JK_l-3/?igsh=a").href).toBe(
     "https://www.instagram.com/p/JK_l-3/",

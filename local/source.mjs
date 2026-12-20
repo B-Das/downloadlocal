@@ -3,6 +3,14 @@ import { promisify } from "node:util";
 import { resolve, join } from "node:path";
 import { mkdir, mkdtemp, rm, readdir } from "node:fs/promises";
 const run = promisify(execFile);
+export function instagramAccessDenied(url, error) {
+  return (
+    url.hostname === "www.instagram.com" &&
+    /ERROR: \[Instagram\] [\w-]+: This content isn't available to everyone/i.test(
+      error?.stderr || "",
+    )
+  );
+}
 export function canonical(value) {
   if (typeof value !== "string" || value.length > 2048) throw Error();
   const u = new URL(value);

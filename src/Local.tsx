@@ -1,5 +1,5 @@
 import { directId, installed, readPhoto } from "./photoHelper";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 const cloud = import.meta.env.MODE === "cloud";
 type Item = {
   pair?: import("../cloud/tracks").Pair;
@@ -10,11 +10,61 @@ type Item = {
   preview: string;
   download: string;
 };
+async function readMedia(response: Response, mime: string) {
+  const reader = response.body!.getReader();
+  const parts: BlobPart[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > 96000000) {
+      await reader.cancel();
+      throw Error();
+    }
+    parts.push(value.slice().buffer);
+  }
+  return new Blob(parts, { type: mime });
+}
+
 function Card({ item, index }: { item: Item; index: number }) {
   const [size, measure] = useState("");
   const [error, setError] = useState(false);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [retry, setRetry] = useState(false);
+  const [preview, setPreview] = useState(item.preview);
+  useEffect(() => {
+    if (!retry) return;
+    // Some media hosts reject the player's range request but allow a full GET.
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    async function loadPreview() {
+      const response = await fetch(item.download, {
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (
+        response.status !== 200 ||
+        !response.body ||
+        response.headers.get("content-type")?.split(";")[0] !== "video/mp4"
+      )
+        throw Error();
+      const blob = await readMedia(response, "video/mp4");
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setPreview(objectUrl);
+    }
+    loadPreview().catch(() => {
+      if (!controller.signal.aborted) setError(true);
+    });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [retry, item.download]);
   async function save() {
     if (saving) return;
     if (!cloud && item.kind === "video") {
@@ -47,11 +97,14 @@ function Card({ item, index }: { item: Item; index: number }) {
         : "Fetching file…",
     );
     try {
-      const response = await fetch(item.download, {
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        cache: "no-store",
-      });
+      const response = await fetch(
+        preview.startsWith("blob:") ? preview : item.download,
+        {
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          cache: "no-store",
+        },
+      );
       if (!response.ok) throw Error();
       const mime = response.headers.get("content-type")?.split(";")[0] || "";
       const ext = (
@@ -66,20 +119,7 @@ function Card({ item, index }: { item: Item; index: number }) {
       if (cloud && (!ext || !response.body)) throw Error();
       const link = document.createElement("a");
       if (cloud) {
-        const reader = response.body!.getReader();
-        const parts: BlobPart[] = [];
-        let total = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          total += value.length;
-          if (total > 96000000) {
-            await reader.cancel();
-            throw Error();
-          }
-          parts.push(value.slice().buffer);
-        }
-        link.href = URL.createObjectURL(new Blob(parts, { type: mime }));
+        link.href = URL.createObjectURL(await readMedia(response, mime));
       } else link.href = URL.createObjectURL(await response.blob());
       link.download =
         response.headers.get("content-disposition")?.split('"')[1] ||
@@ -107,8 +147,11 @@ function Card({ item, index }: { item: Item; index: number }) {
           controls
           playsInline
           preload="metadata"
-          src={item.preview}
-          onError={() => setError(true)}
+          src={preview}
+          onError={() => {
+            if (cloud && !retry) setRetry(true);
+            else setError(true);
+          }}
         />
       ) : (
         <img
@@ -171,6 +214,7 @@ function Card({ item, index }: { item: Item; index: number }) {
 }
 export default function Local() {
   const [input, edit] = useState("");
+  const linkField = useRef<HTMLInputElement>(null);
   const [items, show] = useState<Item[]>([]);
   const [status, say] = useState("");
   const [instagramLink, setInstagramLink] = useState("");
@@ -303,18 +347,34 @@ export default function Local() {
           void resolve();
         }}
       >
-        <input
-          required
-          aria-label="Post link"
-          autoComplete="off"
-          className="min-w-0 grow rounded-xl border border-stone-300 bg-white px-4 py-4"
-          placeholder="Paste a post, photo or Reel link"
-          value={input}
-          onChange={(e) => {
-            clear();
-            edit(e.target.value);
-          }}
-        />
+        <div className="relative min-w-0 grow">
+          <input
+            ref={linkField}
+            required
+            aria-label="Post link"
+            autoComplete="off"
+            className={`w-full rounded-xl border border-stone-300 bg-white px-4 py-4 ${input ? "pr-20" : ""}`}
+            placeholder="Paste a post, photo or Reel link"
+            value={input}
+            onChange={(e) => {
+              clear();
+              edit(e.target.value);
+            }}
+          />
+          {input && (
+            <button
+              type="button"
+              className="absolute inset-y-1 right-1 rounded-lg px-3 text-sm font-semibold text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+              onClick={() => {
+                clear();
+                edit("");
+                linkField.current?.focus();
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
         <button
           disabled={busy}
           className="rounded-xl bg-stone-900 text-white px-6 py-4 font-semibold hover:bg-stone-700 disabled:opacity-60"
@@ -330,14 +390,30 @@ export default function Local() {
       <p role="status" className="my-5 text-sm">
         {status}
         {instagramLink && (
-          <a
-            href={instagramLink}
-            target="_blank"
-            rel="noreferrer"
-            className="ml-2 font-semibold underline"
-          >
-            Open in Instagram
-          </a>
+          <>
+            <a
+              href={instagramLink}
+              target="_blank"
+              rel="noreferrer"
+              className="ml-2 font-semibold underline"
+            >
+              Open in Instagram
+            </a>
+            {instagramLink.startsWith("https://www.instagram.com/reel/") && (
+              <span className="mt-3 block">
+                <a
+                  href={"https://f-d.app/" + instagramLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline"
+                >
+                  Try FastDL ↗
+                </a>{" "}
+                This opens FastDL in a new tab and shares the Reel link without
+                tracking parameters.
+              </span>
+            )}
+          </>
         )}
       </p>
       <section
