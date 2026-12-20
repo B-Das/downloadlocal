@@ -39,10 +39,18 @@ jobs:
             echo "::error::Configure CLOUDFLARE_API_TOKEN as an Actions secret and CLOUDFLARE_ACCOUNT_ID as an Actions variable."
             exit 1
           fi
-          ./node_modules/.bin/wrangler deploy -c cloud/wrangler.jsonc
+          printf '%s\n' "$GITHUB_SHA" > cloud-dist/version.txt
+          ./node_modules/.bin/wrangler deploy -c cloud/wrangler.jsonc --message "GitHub $GITHUB_SHA"
           ./node_modules/.bin/wrangler pages deploy --cwd pages --project-name downloadlocal --branch main --commit-hash "$GITHUB_SHA"
       - name: Check live site and API
         run: |
+          for attempt in {1..24}; do
+            live=$(curl -fsS --max-time 10 "https://downloadlocal.pages.dev/version.txt?ref=$GITHUB_SHA&attempt=$attempt" || true)
+            if [[ "$live" == "$GITHUB_SHA" ]]; then break; fi
+            sleep 5
+          done
+          test "$live" = "$GITHUB_SHA"
+          echo "Verified production commit $GITHUB_SHA"
           curl --fail --silent --show-error --retry 4 --retry-all-errors https://downloadlocal.pages.dev/ -o /dev/null
           status=$(curl -sS -o /dev/null -w '%{http_code}' https://downloadlocal.pages.dev/api/resolve -H 'Origin: https://downloadlocal.pages.dev' -H 'Content-Type: application/json' --data '{}')
           test "$status" = 400
