@@ -38,11 +38,17 @@ For a live comparison use tests/helper-live.mjs with a local reference file foll
 
 Create a Cloudflare Pages project and a Worker in your own account. Before deploying, replace the project name in `package.json`, `cloud/wrangler.jsonc`, and `pages/wrangler.jsonc`. Update the hostname in `photo-helper/manifest.json`, `photo-helper/worker.js`, and `tests/helper-live.mjs` to your own Pages domain. Keep the extension restricted to your exact origin. The separate `cloud:redirect` script is specific to the original legacy site and is unnecessary for forks.
 
-### Updates
+### Automatic deployments
+
+Push to `main` to run [Deploy DownloadLocal](https://github.com/B-Das/downloadlocal/actions/workflows/deploy.yml). GitHub Actions installs locked dependencies, checks TypeScript, runs tests, and builds the cloud app and helper ZIP. After these checks pass it deploys the Worker followed by Pages, then checks the live homepage and API. Deployments are sequential, so if Pages fails after the Worker updates, check both deployments and rerun the workflow. Other branches and pull requests do not deploy.
+
+The workflow uses the repository variable `CLOUDFLARE_ACCOUNT_ID` and Actions secret `CLOUDFLARE_API_TOKEN`. Scope the token to the target account with Cloudflare Pages Edit and Workers Scripts Edit. Never commit the token. Forks must update the repository guard, target names, and smoke-test URLs before enabling deployments.
+
+### Manual updates
 
 1. Run `npm.cmd run typecheck`, `npm.cmd test` and `npm.cmd run cloud:check`.
 2. Run `npm.cmd run cloud:dev` and test at http://127.0.0.1:8790/. Stop the preview before restarting it.
-3. Run `npm.cmd run cloud:deploy` to update the downloadlocal Worker and then the downloadlocal Pages site. The Pages function forwards API requests through a service binding. The old address is maintained separately via npm.cmd run cloud:redirect. If signed out, use `npx.cmd wrangler login` first.
+3. Run `npm.cmd run cloud:deploy` to update the downloadlocal Worker and then the downloadlocal Pages site. The Pages function forwards API requests through a service binding. The optional legacy redirect is excluded from automatic updates. If signed out, use `npx.cmd wrangler login` first.
 4. Open the hosted URL in a private window. Check that it opens without a password. Test an authorized photo and Reel from each platform. Save, disconnect and open each file from storage. For automated tests set STILL_CLOUD to the trusted deployed origin in PowerShell and run tests/live.mjs as described below.
 5. For rollback select the downloadlocal Pages project or the downloadlocal Worker under Workers & Pages and choose the corresponding tested deployment. The still-private-downloader Worker only redirects the previous URL.
 
