@@ -1,0 +1,15 @@
+{
+  "name": "downloader-v2-probe",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./worker-dist", "run_worker_first": ["/api/*"] },
+  "env": {
+    "staging": {
+      "name": "downloader-v2-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+    },
+  },
+}

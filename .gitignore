@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
+.env*
+test-results/
+playwright-report/
+
+.vendor/
+__pycache__/
+.local-media/
+worker-dist/
+cloud-dist/
+
+# Local credentials and diagnostics
+.npmrc
+*.pem
+*.key
+*.log
+cookies.txt
+*.local

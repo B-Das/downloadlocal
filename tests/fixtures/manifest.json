@@ -1,0 +1,17 @@
+{
+  "authorizedFixtures": [],
+  "pending": ["IG01", "IG02", "IG03", "FB01", "FB02", "FB03", "FB04", "FB05"],
+  "local": {
+    "count": 1,
+    "items": [
+      {
+        "id": "landscape",
+        "type": "image",
+        "width": 1200,
+        "height": 800,
+        "duration": null,
+        "audio": "not_applicable"
+      }
+    ]
+  }
+}

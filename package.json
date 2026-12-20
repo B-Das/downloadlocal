@@ -1,0 +1,50 @@
+{
+  "name": "social-media-downloader-v2",
+  "version": "1.0.0",
+  "description": "Instagram and Facebook downloader with separate Cloudflare and desktop builds.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/resolve.test.ts tests/local.test.mjs tests/cloud.test.ts",
+    "build": "vite build --mode desktop && vite build --outDir worker-dist",
+    "preview:worker": "wrangler dev --local --port 8787",
+    "test:e2e": "playwright test",
+    "check:staging": "wrangler deploy --env staging --dry-run",
+    "start": "npm run build && node local/server.mjs",
+    "setup:local": "python -m pip install --target .vendor -r local/requirements.txt",
+    "cloud:build": "vite build --mode cloud --outDir cloud-dist && node scripts/package-helper.mjs",
+    "cloud:dev": "wrangler dev --local -c cloud/wrangler.jsonc --port 8790",
+    "cloud:check": "npm run cloud:build && wrangler deploy -c cloud/wrangler.jsonc --dry-run",
+    "cloud:deploy": "npm run cloud:build && wrangler deploy -c cloud/wrangler.jsonc && wrangler pages deploy --cwd pages --project-name downloadlocal --branch main",
+    "cloud:redirect": "wrangler deploy -c cloud/redirect.jsonc"
+  },
+  "keywords": [],
+  "author": "B-Das",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "hono": "^5.0.3",
+    "image-size": "^2.4.0",
+    "mediabunny": "^1.66.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "fflate": "^0.8.4",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
+  },
+  "private": true,
+  "homepage": "https://downloadlocal.pages.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/B-Das/downloadlocal.git"
+  }
+}

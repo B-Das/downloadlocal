@@ -1,0 +1,4 @@
+gallery-dl==1.32.22
+requests==2.34.2
+yt-dlp==2026.12.12
+Pillow==12.2.0

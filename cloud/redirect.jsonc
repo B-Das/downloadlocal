@@ -1,0 +1,7 @@
+{
+  "name": "still-private-downloader",
+  "main": "redirect.ts",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false
+}
